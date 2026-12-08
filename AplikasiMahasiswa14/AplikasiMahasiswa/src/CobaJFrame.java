@@ -103,7 +103,7 @@ public class CobaJFrame {
             resetFrom(txtNIM, txtNama, btnCreate, btnUpdate, btnDelete, table);
         });
 
-// EDIT: Menampilkan data ke kotak input saat baris tabel diklik
+        // EDIT: Menampilkan data ke kotak input saat baris tabel diklik
         btnEdit.addActionListener(e -> {
             int row = table.getSelectedRow();
             if (row == -1) {
@@ -120,7 +120,7 @@ public class CobaJFrame {
             btnDelete.setEnabled(true);
 
         });
-// UPDATE: Memperbarui data di JTable saat tombol Update diklik
+        // UPDATE: Memperbarui data di JTable saat tombol Update diklik
         btnUpdate.addActionListener(e -> {
             if (selectedRow[0] == -1) return;
 
@@ -136,7 +136,7 @@ public class CobaJFrame {
             resetFrom(txtNIM, txtNama, btnCreate, btnUpdate, btnDelete, table);
         });
  
-// DELETE: Menghapus data dari JTable saat tombol Delete diklik
+        // DELETE: Menghapus data dari JTable saat tombol Delete diklik
         btnDelete.addActionListener(e -> {
             if (selectedRow[0] == -1) return;
 
@@ -152,7 +152,7 @@ public class CobaJFrame {
             }
         });
 
-//VIEW: Menampilkan data dari JTable ke kotak input saat tombol View diklik
+        //VIEW: Menampilkan data dari JTable ke kotak input saat tombol View diklik
         btnView.addActionListener(e -> {
             int row = table.getSelectedRow();
             if (row == -1) {
@@ -169,11 +169,11 @@ public class CobaJFrame {
                 JOptionPane.INFORMATION_MESSAGE);
         });
 
-// BATAL EDIT : klik area kosong di jendela untuk membatalkan edit
+        // BATAL EDIT : klik area kosong di jendela untuk membatalkan edit
         frame.addMouseListener(new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent e) {
-                if (selectedRow[0] != -1){
+                if (selectedRow[0] == -1){
                     selectedRow[0] = -1;
                     resetFrom(txtNIM, txtNama, btnCreate, btnUpdate, btnDelete, table);
                 }
