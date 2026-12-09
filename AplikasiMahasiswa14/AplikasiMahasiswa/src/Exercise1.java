@@ -5,6 +5,7 @@ import java.awt.Image;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.net.URL;
+import java.sql.*;
 import javax.swing.BorderFactory;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
@@ -21,7 +22,15 @@ import javax.swing.table.JTableHeader;
 
 public class Exercise1 {
 
-    public static void main(String[] args) {
+    // ==================== KONFIGURASI DATABASE MYSQL ====================
+    private static final String DB_URL  = "jdbc:mysql://localhost:3306/db_kampus";
+    private static final String DB_USER = "root";
+    private static final String DB_PASS = "";
+
+    private static Connection getConnection() throws SQLException {
+        return DriverManager.getConnection(DB_URL, DB_USER, DB_PASS);
+    }
+    public static void main(String[] args) {    
         // ==================== PALET WARNA & FONT ====================
         Color navyPolinema = new Color(15, 41, 74);     // Warna utama header
         Color emasPolinema = new Color(245, 158, 11);   // Warna aksen
@@ -195,6 +204,8 @@ public class Exercise1 {
         btnView.setBounds(278, 71, 89, 45);
         cardTabel.add(btnView);
 
+        loadData(model, frame);
+
         // ==================== 4. EVENT HANDLER CRUD ====================
         final int[] selectedRow = {-1};
 
@@ -205,14 +216,25 @@ public class Exercise1 {
 
             if (!validasiInput(frame, nim, nama)) return;
 
-            for (int i = 0; i < model.getRowCount(); i++) {
-                if (model.getValueAt(i, 0).toString().equals(nim)) {
-                    JOptionPane.showMessageDialog(frame, "NIM sudah ada di tabel!");
-                    return;
+           String sql = "INSERT INTO mahasiswa (nim, nama) VALUES (?, ?)"; // <--- [DIUBAH]
+            try (Connection c = getConnection();                            // <--- [DIUBAH]
+                 PreparedStatement ps = c.prepareStatement(sql)) {          // <--- [DIUBAH]
+
+                ps.setString(1, nim);                                       // <--- [DIUBAH]
+                ps.setString(2, nama);                                      // <--- [DIUBAH]
+                ps.executeUpdate();                                         // <--- [DIUBAH]
+
+                JOptionPane.showMessageDialog(frame, "Data berhasil disimpan ke database!");
+                loadData(model, frame);                                     // <--- [DIUBAH]
+                resetForm(txtNIM, txtNama, btnCreate, btnUpdate, btnDelete, table);
+
+            } catch (SQLException ex) {                                     // <--- [DIUBAH]
+                if (ex.getErrorCode() == 1062) {                            // <--- [DIUBAH]
+                    JOptionPane.showMessageDialog(frame, "NIM " + nim + " sudah terdaftar di database!");
+                } else {
+                    JOptionPane.showMessageDialog(frame, "Gagal menyimpan data: " + ex.getMessage());
                 }
             }
-            model.addRow(new Object[]{nim, nama});
-            resetForm(txtNIM, txtNama, btnCreate, btnUpdate, btnDelete, table);
         });
 
         // EDIT
@@ -226,6 +248,8 @@ public class Exercise1 {
             selectedRow[0] = row;
             txtNIM.setText(model.getValueAt(row, 0).toString());
             txtNama.setText(model.getValueAt(row, 1).toString());
+
+            txtNIM.setEditable(false);                                      // <--- [DITAMBAHKAN] 
 
             btnCreate.setEnabled(false);
             btnUpdate.setEnabled(true);
@@ -241,17 +265,29 @@ public class Exercise1 {
 
             if (!validasiInput(frame, nim, nama)) return;
 
-            model.setValueAt(nim, selectedRow[0], 0);
-            model.setValueAt(nama, selectedRow[0], 1);
+            String sql = "UPDATE mahasiswa SET nama = ? WHERE nim = ?";     // <--- [DIUBAH]
+            try (Connection c = getConnection();                            // <--- [DIUBAH]
+                 PreparedStatement ps = c.prepareStatement(sql)) {          // <--- [DIUBAH]
 
-            selectedRow[0] = -1;
-            resetForm(txtNIM, txtNama, btnCreate, btnUpdate, btnDelete, table);
+                ps.setString(1, nama);                                      // <--- [DIUBAH]
+                ps.setString(2, nim);                                       // <--- [DIUBAH]
+                ps.executeUpdate();                                         // <--- [DIUBAH]
+
+                JOptionPane.showMessageDialog(frame, "Data berhasil diperbarui di database!");
+                selectedRow[0] = -1;
+                loadData(model, frame);                                     // <--- [DIUBAH]
+                resetForm(txtNIM, txtNama, btnCreate, btnUpdate, btnDelete, table);
+
+            } catch (SQLException ex) {                                     // <--- [DIUBAH]
+                JOptionPane.showMessageDialog(frame, "Gagal memperbarui data: " + ex.getMessage());
+            }
         });
 
         // DELETE
         btnDelete.addActionListener(e -> {
             if (selectedRow[0] == -1) return;
 
+            String nim = txtNIM.getText().trim();                           // <--- [DITAMBAHKAN]
             int konfirmasi = JOptionPane.showConfirmDialog(
                 frame,
                 "Apakah Anda yakin ingin menghapus data ini?",
@@ -260,9 +296,21 @@ public class Exercise1 {
             );
 
             if (konfirmasi == JOptionPane.YES_OPTION) {
-                model.removeRow(selectedRow[0]);
-                selectedRow[0] = -1;
-                resetForm(txtNIM, txtNama, btnCreate, btnUpdate, btnDelete, table);
+                String sql = "DELETE FROM mahasiswa WHERE nim = ?";         // <--- [DIUBAH]
+                try (Connection c = getConnection();                        // <--- [DIUBAH]
+                     PreparedStatement ps = c.prepareStatement(sql)) {      // <--- [DIUBAH]
+
+                    ps.setString(1, nim);                                   // <--- [DIUBAH]
+                    ps.executeUpdate();                                     // <--- [DIUBAH]
+
+                    JOptionPane.showMessageDialog(frame, "Data berhasil dihapus dari database!");
+                    selectedRow[0] = -1;
+                    loadData(model, frame);                                 // <--- [DIUBAH]
+                    resetForm(txtNIM, txtNama, btnCreate, btnUpdate, btnDelete, table);
+
+                } catch (SQLException ex) {                                 // <--- [DIUBAH]
+                    JOptionPane.showMessageDialog(frame, "Gagal menghapus data: " + ex.getMessage());
+                }
             }
         });
 
@@ -303,6 +351,26 @@ public class Exercise1 {
     }
 
     // Method helper untuk styling tombol agar kode tidak berulang (prinsip DRY)
+
+    private static void loadData(DefaultTableModel model, JFrame frame) {          // <--- [BARU]
+        model.setRowCount(0);                                                      // <--- [BARU]
+        String sql = "SELECT nim, nama FROM mahasiswa";                            // <--- [BARU]
+
+        try (Connection c = getConnection();                                       // <--- [BARU]
+             PreparedStatement ps = c.prepareStatement(sql);                     // <--- [BARU]
+             ResultSet rs = ps.executeQuery()) {                                   // <--- [BARU]
+
+            while (rs.next()) {                                                    // <--- [BARU]
+                model.addRow(new Object[]{                                         // <--- [BARU]
+                    rs.getString("nim"),                                           // <--- [BARU]
+                    rs.getString("nama")                                           // <--- [BARU]
+                });                                                                // <--- [BARU]
+            }                                                                      // <--- [BARU]
+        } catch (SQLException ex) {                                                // <--- [BARU]
+            JOptionPane.showMessageDialog(frame, "Koneksi database gagal: " + ex.getMessage());
+        }                                                                          // <--- [BARU]
+    }        
+                                                                       
     private static void desainTombol(JButton btn, Color bg, Color fg, Font font) {
         btn.setFont(font);
         btn.setBackground(bg);
@@ -334,6 +402,8 @@ public class Exercise1 {
     private static void resetForm(JTextField txtNIM, JTextField txtNama, JButton btnCreate, JButton btnUpdate, JButton btnDelete, JTable table) {
         txtNIM.setText("");
         txtNama.setText("");
+        txtNIM.setEditable(true);               // <--- [DITAMBAHKAN] Buka kembali kunci NIM
+        txtNIM.setBackground(Color.WHITE);
         btnCreate.setEnabled(true);
         btnUpdate.setEnabled(false);
         btnDelete.setEnabled(false);
